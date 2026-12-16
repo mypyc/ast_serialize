@@ -1259,17 +1259,17 @@ fn serialize_type_params(ser: &mut Serializer, type_params: &ast::TypeParams) {
                 ser.write_bytes(tv.name.as_bytes());
 
                 // Check if bound is a tuple (constrained TypeVar)
-                let (has_upper_bound, values) = if let Some(bound) = &tv.bound {
+                let (has_upper_bound, is_constrained, values) = if let Some(bound) = &tv.bound {
                     if let ast::Expr::Tuple(tuple_expr) = bound.as_ref() {
                         // Constrained TypeVar: T: (int, str)
                         // Values come from the tuple elements
-                        (false, tuple_expr.elts.as_slice())
+                        (false, true, tuple_expr.elts.as_slice())
                     } else {
                         // Regular bounded TypeVar: T: str
-                        (true, &[] as &[ast::Expr])
+                        (true, false, &[] as &[ast::Expr])
                     }
                 } else {
-                    (false, &[] as &[ast::Expr])
+                    (false, false, &[] as &[ast::Expr])
                 };
 
                 // Upper bound
@@ -1279,6 +1279,10 @@ fn serialize_type_params(ser: &mut Serializer, type_params: &ast::TypeParams) {
                 } else {
                     ser.write_bool(false);
                 }
+
+                // Whether values came from an explicit constraint tuple.
+                // This distinguishes T (no bound) from T: () (empty tuple).
+                ser.write_bool(is_constrained);
 
                 // Values (for constrained TypeVar)
                 ser.write_tag(TAG_LIST_GEN);
@@ -1305,6 +1309,9 @@ fn serialize_type_params(ser: &mut Serializer, type_params: &ast::TypeParams) {
                 // Upper bound (None for ParamSpec)
                 ser.write_bool(false);
 
+                // No constraint tuple for ParamSpec
+                ser.write_bool(false);
+
                 // Values (empty for ParamSpec)
                 ser.write_tag(TAG_LIST_GEN);
                 ser.write_int(0);
@@ -1325,6 +1332,9 @@ fn serialize_type_params(ser: &mut Serializer, type_params: &ast::TypeParams) {
                 ser.write_bytes(tvt.name.as_bytes());
 
                 // Upper bound (None for TypeVarTuple)
+                ser.write_bool(false);
+
+                // No constraint tuple for TypeVarTuple
                 ser.write_bool(false);
 
                 // Values (empty for TypeVarTuple)
