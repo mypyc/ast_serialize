@@ -27,6 +27,22 @@ def test_parse_simple_file():
         import os
         os.unlink(fname)
 
+def _parse_bytes(source):
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.py', delete=False) as f:
+        f.write(source)
+        fname = f.name
+    try:
+        return ast_serialize.parse(fname)[0]
+    finally:
+        import os
+        os.unlink(fname)
+
+def test_parse_empty_constraint_tuple_distinct_from_no_bound():
+    """T: () must not serialize identically to a bare T."""
+    empty = _parse_bytes("class C[T: ()]: ...\n")
+    plain = _parse_bytes("class C[T]: ...\n")
+    assert empty != plain
+
 if __name__ == '__main__':
     success = test_parse_simple_file()
     exit(0 if success else 1)
